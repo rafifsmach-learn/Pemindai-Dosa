@@ -1,0 +1,913 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>Pemindai Sidik</title>
+<meta name="claude:search" content="Halaman iseng bergaya tech brutal, hanya biru dan hitam. Layar boot hitam memunculkan garis dan cincin biru melingkar yang berputar, lalu sidik telapak tangan seukuran tangan dewasa Indonesia dan tulisan READY. Klik telapak tangan untuk simulasi pemindaian biometrik dengan animasi GSAP. Mirip antarmuka pemindai sidik di film atau layar TV. Setelah akses diterima, halaman otomatis masuk ke dashboard bergaya hacker dengan terminal palsu, grafik trafik, radar, tabel node, dan hex dump yang terus bergerak.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&family=JetBrains+Mono:wght@400;700&display=swap">
+<style>
+/* Layout: satu panggung hitam penuh layar. Cincin grafis di tengah, telapak tangan di pusat,
+   HUD kotak tebal di tepi atas dan bawah. Hanya biru dan hitam. */
+:root{
+  --bg:#000;
+  --b0:#07216e;
+  --b1:#1749d6;
+  --b2:#2f7bff;
+  --b3:#93c1ff;
+  --line:rgba(47,123,255,.38);
+  --grid:rgba(47,123,255,.10);
+  --display:'Anton',Impact,'Arial Narrow',sans-serif;
+  --mono:'JetBrains Mono',ui-monospace,Menlo,Consolas,monospace;
+  --S:min(calc(100vw - 64px),calc(100svh - 190px),960px);
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{background:var(--bg);color:var(--b3);font-family:var(--mono);font-size:12px;overflow:hidden}
+.js .stage{visibility:hidden}
+
+.stage{position:relative;height:100%;display:grid;place-items:center;overflow:hidden;background:var(--bg);
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.grid-bg{position:absolute;inset:0;background-image:linear-gradient(var(--grid) 1px,transparent 1px),linear-gradient(90deg,var(--grid) 1px,transparent 1px);background-size:44px 44px;-webkit-mask-image:radial-gradient(circle at 50% 50%,#000 0,#000 28%,transparent 76%);mask-image:radial-gradient(circle at 50% 50%,#000 0,#000 28%,transparent 76%)}
+.glow{position:absolute;left:50%;top:50%;width:calc(var(--S)*1.35);height:calc(var(--S)*1.35);margin-left:calc(var(--S)*-.675);margin-top:calc(var(--S)*-.675);background:radial-gradient(circle,rgba(47,123,255,.24),rgba(7,33,110,.10) 45%,transparent 66%);pointer-events:none}
+.vignette{position:absolute;inset:0;background:radial-gradient(circle at 50% 50%,transparent 55%,#000 100%);pointer-events:none;z-index:14}
+.scanlines{position:absolute;inset:0;background:repeating-linear-gradient(to bottom,rgba(0,0,0,0) 0 2px,rgba(0,0,0,.28) 3px 4px);pointer-events:none;z-index:15}
+.flash{position:absolute;inset:0;background:var(--b2);opacity:0;pointer-events:none;z-index:16}
+
+/* bingkai sudut */
+.corner{position:absolute;width:22px;height:22px;border:4px solid var(--b2);z-index:6;pointer-events:none}
+.c1{top:10px;left:max(10px,env(safe-area-inset-left,0px));border-right:0;border-bottom:0}
+.c2{top:10px;right:max(10px,env(safe-area-inset-right,0px));border-left:0;border-bottom:0}
+.c3{bottom:10px;left:max(10px,env(safe-area-inset-left,0px));border-right:0;border-top:0}
+.c4{bottom:10px;right:max(10px,env(safe-area-inset-right,0px));border-left:0;border-top:0}
+
+/* HUD */
+.hud{position:absolute;left:max(30px,env(safe-area-inset-left,0px));right:max(30px,env(safe-area-inset-right,0px));display:flex;justify-content:space-between;gap:16px;z-index:5}
+.hud-top{top:26px;align-items:flex-start}
+.hud-bot{bottom:24px;align-items:flex-end}
+.tag{border:2px solid var(--b2);background:#000;padding:.55em .8em;font-weight:700;letter-spacing:.14em;text-transform:uppercase;box-shadow:4px 4px 0 var(--b0);white-space:nowrap}
+.tag.solid{background:var(--b2);color:#000;border-color:var(--b3)}
+.tag .wide{display:none}
+@media (min-width:560px){.tag .wide{display:inline}}
+.log{flex:1;min-width:0;border-left:4px solid var(--b2);padding-left:10px;line-height:1.75;font-size:11px;letter-spacing:.04em;color:var(--b3);min-height:calc(1.75em*3)}
+.log div{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.stat{display:flex;align-items:flex-end;gap:12px;border:2px solid var(--b2);background:#000;padding:.5em .8em;box-shadow:4px 4px 0 var(--b0)}
+.stat-k{display:block;font-size:10px;letter-spacing:.2em;color:var(--b2);font-weight:700}
+.stat-v{display:block;font-family:var(--display);font-size:30px;line-height:1;letter-spacing:.06em;color:var(--b3);min-width:3.4ch}
+.bars{display:flex;gap:3px;align-items:flex-end;height:26px}
+.bars i{display:block;width:5px;height:100%;background:var(--b2)}
+
+/* inti: cincin + telapak */
+.core{position:relative;width:var(--S);height:var(--S);display:grid;place-items:center}
+.rings{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.line{stroke:var(--b2);stroke-width:2.2;opacity:.55;fill:none}
+.arc{fill:none;stroke:var(--b2)}
+.w16{stroke-width:16}.w7{stroke-width:7}.w2{stroke-width:2.2}
+.dotted{fill:none;stroke:var(--b1);stroke-width:8;stroke-dasharray:.8 2.2}
+.seg{fill:none;stroke:var(--b1);stroke-width:22;stroke-dasharray:6 4;opacity:.85}
+.dash{fill:none;stroke:var(--b2);stroke-width:2.2;stroke-dasharray:2 2;opacity:.8}
+.disc-edge{fill:none;stroke:var(--b3);stroke-width:2.2;opacity:.8}
+.tk{stroke:var(--b2)}
+.ringtxt{font:700 19px var(--mono);fill:var(--b2)}
+.ping{fill:none;stroke:var(--b3);stroke-width:3;opacity:0}
+
+.palm{position:relative;z-index:2;height:calc(var(--S)*.42);aspect-ratio:164/214;background:none;border:0;padding:0;margin:0;color:inherit;border-radius:0;cursor:default}
+.palm svg{display:block;width:100%;height:100%;overflow:visible;filter:drop-shadow(0 0 8px rgba(47,123,255,.55));transition:filter .2s}
+.palm.armed{cursor:pointer}
+.palm.armed::after{content:"";position:absolute;inset:-10px -14px;border:2px dashed var(--b3);animation:blink 1s steps(1) infinite;pointer-events:none}
+.palm.armed:hover svg{filter:drop-shadow(0 0 20px rgba(47,123,255,1))}
+.palm:focus-visible{outline:3px dashed var(--b3);outline-offset:10px}
+@keyframes blink{50%{opacity:0}}
+
+.hand-line{fill:none;stroke:var(--b3);stroke-width:2.2;stroke-linejoin:miter}
+.hand-base{fill:var(--b0);fill-opacity:.4}
+.crease{fill:none;stroke:var(--b2);stroke-width:1.2}
+.joint{fill:none;stroke:var(--b2);stroke-width:1.2}
+.ridges ellipse{fill:none;stroke:var(--b2);stroke-width:.7;opacity:.55}
+.minutiae rect{fill:var(--b3)}
+.rt{stroke:var(--b3);stroke-width:1}
+.ruler-line{stroke:var(--b3);stroke-width:1}
+.svt{font:700 6.5px var(--mono);fill:var(--b3)}
+
+.ready-wrap,.hint-wrap{position:absolute;left:0;right:0;display:flex;justify-content:center;pointer-events:none;z-index:3}
+.ready-wrap{top:calc(50% + var(--S)*.245)}
+.hint-wrap{top:calc(50% - var(--S)*.315)}
+.ready{display:flex;align-items:center;justify-content:center;gap:.4em;min-width:8.4em;background:var(--b2);color:#000;font-family:var(--display);font-size:clamp(20px,calc(var(--S)*.055),56px);line-height:1;letter-spacing:.06em;padding:.14em .5em .1em;border:3px solid var(--b3);box-shadow:6px 6px 0 var(--b0);white-space:nowrap}
+.ready .dot{width:.32em;height:.32em;background:#000;animation:blink .8s steps(1) infinite}
+.hint{font-weight:700;font-size:clamp(10px,calc(var(--S)*.022),14px);line-height:1;letter-spacing:.16em;text-transform:uppercase;background:#000;color:var(--b3);border:2px solid var(--b2);padding:.55em .8em;white-space:nowrap}
+.hint span{animation:blink 1s steps(1) infinite}
+
+/* hasil */
+.result{position:absolute;inset:0;display:grid;place-items:center;background:rgba(0,0,0,.84);z-index:20;padding:24px}
+.card{width:min(100%,520px);border:3px solid var(--b2);background:#000;box-shadow:10px 10px 0 var(--b0)}
+.card-h{display:flex;justify-content:space-between;align-items:center;gap:12px;background:var(--b2);color:#000;padding:.35em .6em .25em}
+.card-h #rTitle{font-family:var(--display);font-size:clamp(26px,7vw,44px);letter-spacing:.05em;line-height:1.1}
+.chip{border:2px solid #000;padding:.25em .5em;font-weight:700;letter-spacing:.12em;font-size:11px}
+.kv{display:grid;grid-template-columns:auto 1fr;margin:0}
+.kv dt,.kv dd{margin:0;padding:.75em 1em;border-bottom:1px dashed var(--b0)}
+.kv dt{color:var(--b2);font-weight:700;letter-spacing:.14em;font-size:11px}
+.kv dd{color:var(--b3);font-weight:700;text-align:right;letter-spacing:.06em;min-width:0;overflow-wrap:anywhere}
+.load{padding:1em}
+.load-t{font-weight:700;letter-spacing:.14em;font-size:11px;color:var(--b3);margin-bottom:.7em}
+.load-bar{height:14px;border:2px solid var(--b2);background:#000}
+.load-bar i{display:block;height:100%;width:0;background:var(--b2)}
+.btn{display:block;width:calc(100% - 2em);margin:0 1em 1em;background:var(--b2);color:#000;border:3px solid var(--b3);font-family:var(--display);font-size:24px;letter-spacing:.08em;padding:.35em .5em .3em;cursor:pointer;box-shadow:5px 5px 0 var(--b0);transition:transform .08s,box-shadow .08s;border-radius:0}
+.btn:hover{transform:translate(-2px,-2px);box-shadow:7px 7px 0 var(--b0)}
+.btn:active{transform:translate(4px,4px);box-shadow:1px 1px 0 var(--b0)}
+.btn:focus-visible{outline:3px dashed var(--b3);outline-offset:4px}
+
+/* dashboard hacker */
+.dash-root{position:absolute;inset:0;z-index:30;background:#000}
+#rain{position:absolute;inset:0;width:100%;height:100%;display:block;opacity:.28}
+.dash-scroll{position:absolute;inset:0;overflow-y:auto;overflow-x:hidden}
+.dash-wrap{position:relative;min-height:100%;display:grid;gap:12px;align-content:start;grid-template-columns:minmax(0,1fr);
+  padding:16px max(16px,env(safe-area-inset-right,0px)) 16px max(16px,env(safe-area-inset-left,0px))}
+.dscan{position:absolute;inset:0;pointer-events:none;z-index:3;background:repeating-linear-gradient(to bottom,rgba(0,0,0,0) 0 2px,rgba(0,0,0,.3) 3px 4px)}
+
+.dash-top{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px}
+.dash-meta{display:flex;flex-wrap:wrap;gap:6px 18px;font-weight:700;letter-spacing:.12em;font-size:11px;color:var(--b2)}
+.dash-meta b{color:var(--b3)}
+.btn-sm{background:var(--b2);color:#000;border:2px solid var(--b3);font:700 12px var(--mono);letter-spacing:.14em;padding:.6em 1em;cursor:pointer;box-shadow:4px 4px 0 var(--b0);border-radius:0;transition:transform .08s,box-shadow .08s}
+.btn-sm:hover{transform:translate(-2px,-2px);box-shadow:6px 6px 0 var(--b0)}
+.btn-sm:active{transform:translate(3px,3px);box-shadow:1px 1px 0 var(--b0)}
+.btn-sm:focus-visible{outline:3px dashed var(--b3);outline-offset:3px}
+.ticker{overflow:hidden;border:2px solid var(--b2);background:#000;white-space:nowrap;font-weight:700;letter-spacing:.14em;font-size:11px;padding:.5em 0;color:var(--b3)}
+.ticker-in{display:inline-block;animation:marq 60s linear infinite}
+@keyframes marq{to{transform:translateX(-50%)}}
+
+.panel{display:flex;flex-direction:column;min-height:0;min-width:0;background:rgba(0,0,0,.88);border:2px solid var(--b2);box-shadow:4px 4px 0 var(--b0)}
+.panel-h{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:4px 8px;flex:none;background:var(--b2);color:#000;padding:.35em .6em;font-weight:700;letter-spacing:.14em;font-size:11px;text-transform:uppercase}
+.live{display:inline-flex;align-items:center;gap:.5em}
+.live::before{content:"";width:.6em;height:.6em;background:#000;animation:blink .9s steps(1) infinite}
+.panel-b{flex:1;min-height:0;padding:10px 12px;display:flex;flex-direction:column;gap:8px;overflow:hidden}
+.p-term{height:340px}.p-traffic{height:300px}.p-radar{height:320px}.p-nodes{height:290px}.p-hex{height:300px}
+
+.term-b{font-size:12px;line-height:1.55;cursor:text}
+#termOut{flex:1;min-height:0;overflow:hidden;display:flex;flex-direction:column;justify-content:flex-end}
+.tl{white-space:pre-wrap;overflow-wrap:anywhere;color:var(--b3)}
+.tl.ok{font-weight:700}
+.tl.dim{color:var(--b2)}
+.tl.warn{background:var(--b2);color:#000;font-weight:700;align-self:flex-start;padding:0 .4em}
+.ps{color:var(--b2);font-weight:700;white-space:pre}
+.cmd{position:relative;display:block;flex:none;white-space:pre-wrap;overflow-wrap:anywhere}
+.blk{display:inline-block;width:.6em;height:1.1em;background:var(--b3);vertical-align:text-bottom;margin-left:1px;animation:blink 1s steps(1) infinite}
+.ghost{position:absolute;inset:0;width:100%;height:100%;opacity:0;border:0;padding:0;font-size:16px;background:transparent}
+
+.chart-wrap{position:relative;flex:1;min-height:70px;border:1px solid var(--b0)}
+#chart{position:absolute;inset:0;width:100%;height:100%;display:block}
+.bar-row{display:grid;grid-template-columns:4.2em 1fr 3.2em;gap:8px;align-items:center;font-size:10px;letter-spacing:.1em;font-weight:700;flex:none}
+.bar-row span{color:var(--b2)}
+.bar-row .tr{height:8px;border:1px solid var(--b2);background:#000}
+.bar-row .tr i{display:block;height:100%;width:0;background:var(--b2);transition:width .6s linear}
+.bar-row b{text-align:right;color:var(--b3)}
+
+.radar-wrap{flex:1;min-height:0;display:grid;place-items:center}
+.radar-wrap svg{width:100%;height:100%}
+.rr{fill:none;stroke:var(--b2);stroke-width:.8;opacity:.7}
+.rl{stroke:var(--b2);stroke-width:.6;opacity:.5}
+.lead{stroke:var(--b3);stroke-width:1}
+.sweep{animation:spin 3.4s linear infinite;transform-box:view-box;transform-origin:50% 50%}
+@keyframes spin{to{transform:rotate(360deg)}}
+.blip{fill:var(--b3);opacity:0;transform-box:fill-box;transform-origin:center}
+.radar-foot{flex:none;display:flex;justify-content:space-between;font-size:10px;font-weight:700;letter-spacing:.12em;color:var(--b2)}
+.radar-foot b{color:var(--b3)}
+
+.p-nodes .panel-b{overflow-x:auto}
+.nodes{width:100%;border-collapse:collapse;font-size:11px;letter-spacing:.04em}
+.nodes th{color:var(--b2);text-align:left;font-size:10px;letter-spacing:.14em;border-bottom:2px solid var(--b2);padding:.3em .4em}
+.nodes td{padding:.35em .4em;border-bottom:1px dashed var(--b0);white-space:nowrap}
+.chip2{display:inline-block;min-width:6.2em;text-align:center;padding:.05em .4em;font-size:10px;font-weight:700;letter-spacing:.1em;border:1px solid var(--b2)}
+.st-ok{color:var(--b3)}
+.st-hot{background:var(--b2);color:#000}
+.st-dim{color:var(--b2);border-style:dashed}
+.st-bad{color:var(--b3);border-color:var(--b3);text-decoration:line-through}
+.flashrow{animation:rowf .8s ease-out}
+@keyframes rowf{from{background:rgba(47,123,255,.55)}to{background:transparent}}
+
+#hexView{flex:1;min-height:0;overflow:hidden;display:flex;flex-direction:column;justify-content:flex-end;font-size:10px;line-height:1.5;color:var(--b2);white-space:pre}
+#hexView div:nth-last-child(-n+2){color:var(--b3)}
+.dec{flex:none;display:grid;gap:4px;font-size:10px;font-weight:700;letter-spacing:.1em}
+.dec-r{display:flex;justify-content:space-between;gap:8px}
+.dec .tr{height:10px;border:1px solid var(--b2)}
+.dec .tr i{display:block;height:100%;width:0;background:var(--b2);transition:width .35s linear}
+
+@media (min-width:980px) and (min-height:620px){
+  .dash-scroll{overflow:hidden}
+  .dash-wrap{height:100%;min-height:0;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr) minmax(0,1fr);grid-template-rows:auto auto minmax(0,1fr) minmax(0,1fr);
+    grid-template-areas:"top top top" "tick tick tick" "term traffic radar" "term nodes hex"}
+  .dash-top{grid-area:top}.ticker{grid-area:tick}.p-term{grid-area:term}.p-traffic{grid-area:traffic}.p-radar{grid-area:radar}.p-nodes{grid-area:nodes}.p-hex{grid-area:hex}
+  .p-term,.p-traffic,.p-radar,.p-nodes,.p-hex{height:auto}
+}
+
+@media (prefers-reduced-motion:reduce){
+  .palm.armed::after,.ready .dot,.hint span,.ticker-in,.sweep,.blk,.live::before{animation:none}
+}
+</style>
+
+<script>document.documentElement.classList.add('js')</script>
+
+<main class="stage" id="stage">
+  <div class="grid-bg"></div>
+  <div class="glow"></div>
+
+  <i class="corner c1"></i><i class="corner c2"></i><i class="corner c3"></i><i class="corner c4"></i>
+
+  <header class="hud hud-top">
+    <div class="tag solid">SIDIK-01<span class="wide"> // BIOMETRIK</span></div>
+    <div class="tag" id="clock">00:00:00 WIB</div>
+  </header>
+
+  <div class="core" id="core">
+    <svg class="rings" id="rings" viewBox="-500 -500 1000 1000" aria-hidden="true">
+      <defs>
+        <radialGradient id="disc"><stop offset="0" style="stop-color:#07216e;stop-opacity:.55"/><stop offset="1" style="stop-color:#000;stop-opacity:0"/></radialGradient>
+        <linearGradient id="wedge" gradientUnits="userSpaceOnUse" x1="185" y1="-185" x2="0" y2="-262"><stop offset="0" style="stop-color:#2f7bff;stop-opacity:.55"/><stop offset="1" style="stop-color:#2f7bff;stop-opacity:0"/></linearGradient>
+        <path id="txtCircle" d="M0 -426 A426 426 0 1 1 0 426 A426 426 0 1 1 0 -426"/>
+      </defs>
+
+      <circle r="262" fill="url(#disc)"/>
+
+      <g class="ring wedgeR"><g class="spin" data-dir="1" data-dur="5"><path d="M0 0 L0 -262 A262 262 0 0 1 185 -185 Z" fill="url(#wedge)"/></g></g>
+
+      <g id="crossH"><line class="line" x1="-500" y1="0" x2="500" y2="0"/></g>
+      <g id="crossV"><line class="line" x1="0" y1="-500" x2="0" y2="500"/></g>
+
+      <g class="ring r1"><g class="spin" data-dir="-1" data-dur="140"><circle class="dotted" r="486" pathLength="360"/></g></g>
+
+      <g class="ring r2"><g class="spin" data-dir="1" data-dur="46">
+        <circle class="arc w16" r="458" pathLength="360" transform="rotate(-90)" data-len="110"/>
+        <circle class="arc w16" r="458" pathLength="360" transform="rotate(40)" data-len="70"/>
+        <circle class="arc w16" r="458" pathLength="360" transform="rotate(170)" data-len="140"/>
+      </g></g>
+
+      <g class="ring r3"><g class="spin" data-dir="-1" data-dur="70">
+        <text class="ringtxt"><textPath href="#txtCircle" textLength="2660" lengthAdjust="spacing">SIDIK//TELAPAK + SKALA DEWASA INDONESIA 18,0x8,5 CM + MODE SIMULASI TV + SIDIK//TELAPAK + SKALA DEWASA INDONESIA 18,0x8,5 CM + MODE SIMULASI TV + SIDIK//TELAPAK + SKALA DEWASA INDONESIA 18,0x8,5 CM + MODE SIMULASI TV + </textPath></text>
+      </g></g>
+
+      <g class="ring r4"><g class="spin" data-dir="1" data-dur="90"><g id="ticks"></g></g></g>
+
+      <g class="ring r5"><g class="spin" data-dir="1" data-dur="1000"><circle class="arc w2" r="376" pathLength="360" transform="rotate(-90)" data-len="360"/></g></g>
+
+      <g class="ring r6"><g class="spin" data-dir="-1" data-dur="28">
+        <circle class="arc w7" r="348" pathLength="360" transform="rotate(10)" data-len="200"/>
+        <circle class="arc w7" r="348" pathLength="360" transform="rotate(225)" data-len="90"/>
+      </g></g>
+
+      <g class="ring r7"><g class="spin" data-dir="1" data-dur="34"><circle class="seg" r="312" pathLength="360"/></g></g>
+
+      <g class="ring r8"><g class="spin" data-dir="-1" data-dur="20"><circle class="dash" r="280" pathLength="360"/></g></g>
+
+      <g class="ring r9"><g class="spin" data-dir="1" data-dur="1000"><circle class="disc-edge" r="262"/></g></g>
+
+      <circle class="ping" id="ping" r="225"/>
+    </svg>
+
+    <button class="palm" id="palm" type="button" disabled aria-label="Tempel telapak tangan untuk memulai pemindaian">
+      <svg viewBox="0 0 164 214" aria-hidden="true">
+        <defs>
+          <clipPath id="handClip"><path data-hand/></clipPath>
+          <linearGradient id="scanGrad" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" style="stop-color:#2f7bff;stop-opacity:0"/>
+            <stop offset=".5" style="stop-color:#2f7bff;stop-opacity:.7"/>
+            <stop offset="1" style="stop-color:#2f7bff;stop-opacity:0"/>
+          </linearGradient>
+        </defs>
+
+        <path id="handBase" class="hand-base" data-hand/>
+
+        <g clip-path="url(#handClip)">
+          <g id="ridges" class="ridges"></g>
+          <g id="creases">
+            <path class="crease" d="M44 112 Q80 100 125 108"/>
+            <path class="crease" d="M44 130 Q82 122 118 138"/>
+            <path class="crease" d="M44 124 Q52 152 66 186"/>
+          </g>
+          <g id="joints">
+            <path class="joint" d="M45 46H58M45 60H58M66 36H80M66 56H80M88 44H101M88 58H101M109 72H122M109 88H122"/>
+          </g>
+          <g id="minutiae" class="minutiae"></g>
+          <rect id="scanFill" x="0" y="214" width="164" height="0" style="fill:#2f7bff" opacity=".38"/>
+          <g id="scanBar">
+            <rect x="0" y="0" width="164" height="40" fill="url(#scanGrad)"/>
+            <rect x="0" y="19" width="164" height="2.4" style="fill:#93c1ff"/>
+          </g>
+        </g>
+
+        <path id="handOutline" class="hand-line" pathLength="1000" data-hand/>
+
+        <g id="ruler">
+          <line class="ruler-line" x1="140" y1="12" x2="140" y2="192"/>
+          <text class="svt" x="136" y="7">CM</text>
+          <text class="svt" x="151" y="194.5">0</text>
+          <text class="svt" x="151" y="144.5">5</text>
+          <text class="svt" x="151" y="94.5">10</text>
+          <text class="svt" x="151" y="44.5">15</text>
+        </g>
+        <g id="dims">
+          <path class="ruler-line" d="M42 197V204M125 197V204M42 200.5H125" fill="none"/>
+          <text class="svt" x="83.5" y="212" text-anchor="middle">8,5 CM</text>
+        </g>
+      </svg>
+    </button>
+
+    <div class="hint-wrap"><div class="hint"><span>&#9660;</span> Tempel / klik telapak <span>&#9660;</span></div></div>
+    <div class="ready-wrap"><div class="ready" id="ready"><i class="dot"></i><span id="readyText">READY</span></div></div>
+  </div>
+
+  <footer class="hud hud-bot">
+    <div class="log" id="log" aria-live="polite"></div>
+    <div class="stat">
+      <div><span class="stat-k">STATUS</span><span class="stat-v" id="status">SIAP</span></div>
+      <div class="bars" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
+    </div>
+  </footer>
+
+  <div class="vignette"></div>
+  <div class="scanlines"></div>
+  <div class="flash" id="flash"></div>
+
+  <div class="result" id="result" hidden role="dialog" aria-modal="true" aria-labelledby="rTitle">
+    <div class="card">
+      <div class="card-h"><span id="rTitle">AKSES DITERIMA</span><span class="chip">200 OK</span></div>
+      <dl class="kv">
+        <dt>ID PEMINDAI</dt><dd id="rId">-</dd>
+        <dt>KECOCOKAN</dt><dd id="rMatch">-</dd>
+        <dt>UKURAN TANGAN</dt><dd>18,0 &times; 8,5 CM</dd>
+        <dt>WAKTU PINDAI</dt><dd id="rTime">-</dd>
+        <dt>MODE</dt><dd>SIMULASI LAYAR TV</dd>
+      </dl>
+      <div class="load">
+        <div class="load-t" id="loadTxt">MEMBUKA TERMINAL ... 4</div>
+        <div class="load-bar"><i id="loadBar"></i></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="dash-root" id="dash" hidden>
+    <canvas id="rain" aria-hidden="true"></canvas>
+    <div class="dash-scroll">
+      <div class="dash-wrap">
+        <header class="dash-top">
+          <div class="tag solid">TERMINAL // SIDIK-01</div>
+          <div class="dash-meta">
+            <span>SESI <b id="dSess">SD-0000-0000</b></span>
+            <span>UPTIME <b id="dUp">00:00:00</b></span>
+            <span id="dClock">00:00:00 WIB</span>
+          </div>
+          <button class="btn-sm" id="logout" type="button">KELUAR</button>
+        </header>
+
+        <div class="ticker" aria-hidden="true"><div class="ticker-in" id="tickIn"></div></div>
+
+        <section class="panel p-term" id="p-term">
+          <div class="panel-h"><span class="pt" data-t="TERMINAL // ROOT">TERMINAL // ROOT</span><span class="live">LIVE</span></div>
+          <div class="panel-b term-b">
+            <div id="termOut"></div>
+            <label class="cmd"><span class="ps">root@sidik-01:~# </span><span id="typed"></span><i class="blk"></i><input class="ghost" id="termIn" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Perintah terminal" disabled></label>
+          </div>
+        </section>
+
+        <section class="panel p-traffic">
+          <div class="panel-h"><span class="pt" data-t="LALU LINTAS">LALU LINTAS</span><span>RX <b id="rxv">0M</b> / TX <b id="txv">0M</b></span></div>
+          <div class="panel-b">
+            <div class="chart-wrap"><canvas id="chart"></canvas></div>
+            <div class="bar-row"><span>CPU</span><div class="tr"><i></i></div><b>0%</b></div>
+            <div class="bar-row"><span>RAM</span><div class="tr"><i></i></div><b>0%</b></div>
+            <div class="bar-row"><span>DISK</span><div class="tr"><i></i></div><b>0%</b></div>
+            <div class="bar-row"><span>JARINGAN</span><div class="tr"><i></i></div><b>0%</b></div>
+          </div>
+        </section>
+
+        <section class="panel p-radar">
+          <div class="panel-h"><span class="pt" data-t="RADAR NODE">RADAR NODE</span><span class="live">SCAN</span></div>
+          <div class="panel-b">
+            <div class="radar-wrap">
+              <svg viewBox="-100 -100 200 200" aria-hidden="true">
+                <defs><linearGradient id="rw" gradientUnits="userSpaceOnUse" x1="70" y1="-70" x2="0" y2="-98"><stop offset="0" style="stop-color:#2f7bff;stop-opacity:.6"/><stop offset="1" style="stop-color:#2f7bff;stop-opacity:0"/></linearGradient></defs>
+                <circle class="rr" r="98"/><circle class="rr" r="74"/><circle class="rr" r="49"/><circle class="rr" r="24"/>
+                <line class="rl" x1="-98" y1="0" x2="98" y2="0"/><line class="rl" x1="0" y1="-98" x2="0" y2="98"/>
+                <g class="sweep"><path d="M0 0 L0 -98 A98 98 0 0 1 69.3 -69.3 Z" fill="url(#rw)"/><line class="lead" x1="0" y1="0" x2="69.3" y2="-69.3"/></g>
+                <circle class="blip" r="2.4"/><circle class="blip" r="2.4"/><circle class="blip" r="2.4"/><circle class="blip" r="2.4"/><circle class="blip" r="2.4"/>
+                <circle class="blip" r="2.4"/><circle class="blip" r="2.4"/><circle class="blip" r="2.4"/><circle class="blip" r="2.4"/><circle class="blip" r="2.4"/>
+              </svg>
+            </div>
+            <div class="radar-foot"><span>NODE TERDETEKSI <b id="nodeCount">12</b></span><span>JANGKAUAN <b>4,2 KM</b></span></div>
+          </div>
+        </section>
+
+        <section class="panel p-nodes">
+          <div class="panel-h"><span class="pt" data-t="DAFTAR NODE">DAFTAR NODE</span><span class="live">SINKRON</span></div>
+          <div class="panel-b">
+            <table class="nodes">
+              <thead><tr><th>NODE</th><th>ALAMAT</th><th>STATUS</th><th>LATENSI</th></tr></thead>
+              <tbody id="nodeBody"></tbody>
+            </table>
+          </div>
+        </section>
+
+        <section class="panel p-hex">
+          <div class="panel-h"><span class="pt" data-t="HEX DUMP // VAULT">HEX DUMP // VAULT</span><span class="live">STREAM</span></div>
+          <div class="panel-b">
+            <div id="hexView"></div>
+            <div class="dec">
+              <div class="dec-r"><span id="decLab">DEKRIPSI VAULT #1</span><span id="decPct">0%</span></div>
+              <div class="tr"><i id="decBar"></i></div>
+            </div>
+          </div>
+        </section>
+      </div>
+    </div>
+    <div class="dscan"></div>
+  </div>
+</main>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>
+<script>
+(function(){
+'use strict';
+var reduce=!!(window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches);
+var hasG=!!window.gsap;
+function $(s){return document.querySelector(s)}
+function $$(s){return Array.prototype.slice.call(document.querySelectorAll(s))}
+var NS='http://www.w3.org/2000/svg';
+function mk(tag,attrs,parent){var e=document.createElementNS(NS,tag);for(var k in attrs){e.setAttribute(k,attrs[k])}parent.appendChild(e);return e}
+
+/* bentuk telapak tangan kanan, skala 10 unit = 1 cm (panjang 18 cm, lebar telapak 8,5 cm) */
+var HAND_D='M54 192 C46 176 30 160 16 136 C8 122 4 110 8 102 C12 94 24 94 28 104 C33 114 38 122 42 128 L42 38 A9.5 12 0 0 1 61 38 L61 70 Q62 73 63 70 L63 22 A10 12 0 0 1 83 22 L83 72 Q84 75 85 72 L85 34 A9.5 12 0 0 1 104 34 L104 70 Q105 73 106 70 L106 64 A9.5 12 0 0 1 125 64 L125 108 C128 130 118 160 106 192 Z';
+$$('[data-hand]').forEach(function(p){p.setAttribute('d',HAND_D)});
+
+/* garis skala cincin */
+var tg=$('#ticks');
+for(var i=0;i<120;i++){
+  var big=i%5===0,huge=i%10===0,len=huge?30:(big?20:10);
+  mk('line',{x1:0,y1:-388,x2:0,y2:-(388+len),transform:'rotate('+(i*3)+')','stroke-width':huge?4:(big?3:2),'class':'tk'},tg);
+}
+/* alur sidik */
+var rg=$('#ridges');
+for(var k=1;k<=11;k++){mk('ellipse',{cx:86,cy:150,rx:3.6*k+2,ry:4.4*k+2},rg)}
+[[51.5,40],[73,24],[94.5,36],[115.5,66]].forEach(function(c){
+  for(var j=1;j<=4;j++){mk('ellipse',{cx:c[0],cy:c[1],rx:2.2*j+1,ry:3*j+1},rg)}
+});
+/* titik minutiae, posisi tetap */
+var seed=7;function rnd(){seed=(seed*16807)%2147483647;return seed/2147483647}
+var mg=$('#minutiae');
+for(var m=0;m<24;m++){mk('rect',{x:(46+rnd()*76).toFixed(1),y:(104+rnd()*84).toFixed(1),width:2,height:2},mg)}
+/* penggaris cm */
+var rl=$('#ruler');
+for(var c=0;c<=18;c++){var yy=192-10*c;mk('line',{x1:140,x2:(c%5===0)?149:144,y1:yy,y2:yy,'class':'rt'},rl)}
+
+/* jam */
+var clk=$('#clock');
+function tickClock(){clk.textContent=new Date().toLocaleTimeString('en-GB',{timeZone:'Asia/Jakarta',hour12:false})+' WIB'}
+tickClock();setInterval(tickClock,1000);
+
+var palm=$('#palm'),readyEl=$('#ready'),readyText=$('#readyText'),statusEl=$('#status'),res=$('#result'),logEl=$('#log'),dash=$('#dash');
+var armed=false,ping=null,spins=[];
+
+function setStatus(t){statusEl.textContent=t}
+function pushLog(txt){
+  var d=document.createElement('div');logEl.appendChild(d);
+  while(logEl.children.length>3){logEl.removeChild(logEl.firstChild)}
+  if(!hasG||reduce){d.textContent='> '+txt;return}
+  var o={n:0};
+  gsap.to(o,{n:txt.length,duration:Math.min(1.2,txt.length*.022),ease:'none',
+    onUpdate:function(){d.textContent='> '+txt.slice(0,Math.round(o.n))},
+    onComplete:function(){d.textContent='> '+txt}});
+}
+function scramble(el,text,dur){
+  if(!hasG||reduce){el.textContent=text;return}
+  var pool='#%&@$01XZ',o={p:0};
+  gsap.to(o,{p:1,duration:dur||.8,ease:'none',
+    onUpdate:function(){
+      var kk=Math.floor(o.p*text.length),s='';
+      for(var q=0;q<text.length;q++){s+=(text.charAt(q)===' '||q<kk)?text.charAt(q):pool.charAt(Math.floor(Math.random()*pool.length))}
+      el.textContent=s;
+    },
+    onComplete:function(){el.textContent=text}});
+}
+function flash(){if(hasG&&!reduce){gsap.fromTo('#flash',{opacity:.55},{opacity:0,duration:.5,ease:'power2.out'})}}
+function hex(n){var s='';for(var q=0;q<n;q++){s+='0123456789ABCDEF'.charAt(Math.floor(Math.random()*16))}return s}
+
+function arm(){
+  armed=true;palm.disabled=false;palm.classList.add('armed');setStatus('SIAP');
+  if(!hasG){return}
+  gsap.to('.hint',{opacity:1,duration:.3});
+  if(!reduce){
+    ping=gsap.fromTo('#ping',{scale:1,opacity:.9,svgOrigin:'0 0'},{scale:1.75,opacity:0,svgOrigin:'0 0',duration:1.5,ease:'power1.out',repeat:-1});
+  }
+}
+
+function showResult(secs){
+  $('#rId').textContent='SD-'+hex(4)+'-'+hex(4);
+  $('#rMatch').textContent=(98.5+Math.random()*1.49).toFixed(2).replace('.',',')+'%';
+  $('#rTime').textContent=secs.toFixed(2).replace('.',',')+' DETIK';
+  res.hidden=false;
+  if(hasG){
+    gsap.fromTo(res,{opacity:0},{opacity:1,duration:.25});
+    gsap.fromTo('.card',{y:36,scale:.96},{y:0,scale:1,duration:.5,ease:'power4.out'});
+  }
+  startCountdown();
+}
+function finish(secs){
+  setStatus('OK');readyText.textContent='AKSES OK';flash();
+  gsap.to(spins,{timeScale:1,duration:1.4});
+  pushLog('SIDIK COCOK. AKSES DITERIMA.');
+  showResult(secs);
+}
+function runScan(){
+  if(!armed){return}
+  armed=false;palm.disabled=true;palm.classList.remove('armed');
+  if(!hasG){showResult(1.2);return}
+  if(ping){ping.kill();ping=null;gsap.set('#ping',{opacity:0})}
+  gsap.to('.hint',{opacity:0,duration:.2});
+  setStatus('SCAN');pushLog('MEMINDAI TELAPAK TANGAN ...');
+  var t0=performance.now(),dur=reduce?1.2:3.4,P={v:0};
+  gsap.to(spins,{timeScale:reduce?1:8,duration:.8,ease:'power2.in'});
+  var sc=gsap.timeline({onComplete:function(){finish((performance.now()-t0)/1000)}});
+  sc.to(P,{v:100,duration:dur,ease:'none',onUpdate:function(){readyText.textContent='MEMINDAI '+Math.round(P.v)+'%'}},0);
+  sc.fromTo('#scanBar',{y:232},{y:-44,duration:dur/2,ease:'sine.inOut',repeat:1,yoyo:true},0);
+  sc.fromTo('#scanFill',{attr:{y:214,height:0}},{attr:{y:0,height:214},duration:dur,ease:'none'},0);
+  if(!reduce){
+    sc.to('#core',{x:'random(-5,5)',y:'random(-3,3)',duration:.06,repeat:Math.floor(dur/.06)-1,yoyo:true,repeatRefresh:true,ease:'none'},0);
+    sc.to('#core',{x:0,y:0,duration:.1},dur);
+  }
+}
+function reset(){
+  if(hasG){
+    gsap.to(res,{opacity:0,duration:.2,onComplete:function(){res.hidden=true}});
+    gsap.set('#scanFill',{attr:{y:214,height:0}});gsap.set('#scanBar',{y:232});
+  }else{res.hidden=true}
+  readyText.textContent='';scramble(readyText,'READY',.5);if(!hasG||reduce){readyText.textContent='READY'}
+  pushLog('MENUNGGU TELAPAK TANGAN');
+  arm();
+  try{palm.focus({preventScroll:true})}catch(e){}
+}
+palm.addEventListener('click',runScan);
+
+/* ===== dashboard hacker ===== */
+var loadTxt=$('#loadTxt'),loadBar=$('#loadBar'),loadTween=null;
+var D={gen:0,timers:[],raf:0,t0:0,ro:null,onResize:null,lastUser:0,busy:true};
+var tOut=$('#termOut'),tTyped=$('#typed'),tIn=$('#termIn');
+
+function ri(a,b){return a+Math.floor(Math.random()*(b-a+1))}
+function pick(a){return a[Math.floor(Math.random()*a.length)]}
+function sleep(ms){return new Promise(function(r){setTimeout(r,ms)})}
+function pad(n){return (n<10?'0':'')+n}
+function ip(){return pick(['192.0.2.','198.51.100.','203.0.113.'])+ri(1,254)}
+function every(fn,ms){D.timers.push(setInterval(fn,ms))}
+
+/* hitung mundur di kartu akses, lalu masuk dashboard */
+function startCountdown(){
+  var T=reduce?1.5:4.2,P={v:0};
+  if(loadTween){loadTween.kill();loadTween=null}
+  loadBar.style.width='0%';
+  loadTxt.textContent='MEMBUKA TERMINAL ... '+Math.ceil(T);
+  if(!hasG){loadBar.style.width='100%';setTimeout(enterDash,T*1000);return}
+  loadTween=gsap.to(P,{v:1,duration:T,ease:'none',
+    onUpdate:function(){loadBar.style.width=(P.v*100)+'%';loadTxt.textContent='MEMBUKA TERMINAL ... '+Math.max(1,Math.ceil(T*(1-P.v)))},
+    onComplete:enterDash});
+}
+
+/* terminal */
+function termPrint(text,cls){
+  var d=document.createElement('div');d.className='tl'+(cls?' '+cls:'');d.textContent=text;tOut.appendChild(d);
+  while(tOut.children.length>140){tOut.removeChild(tOut.firstChild)}
+  return d;
+}
+function clsOf(s){return s.indexOf('[OK]')===0?'ok':(s.indexOf('[!]')===0?'warn':(s.indexOf('[*]')===0?'dim':''))}
+function echoCmd(c){
+  var d=document.createElement('div');d.className='tl';
+  var p=document.createElement('span');p.className='ps';p.textContent='root@sidik-01:~# ';
+  d.appendChild(p);d.appendChild(document.createTextNode(c));tOut.appendChild(d);
+}
+async function typeCmd(str,gen){
+  tTyped.textContent='';
+  for(var i=0;i<str.length;i++){
+    if(gen!==D.gen){return false}
+    tTyped.textContent+=str.charAt(i);
+    await sleep(reduce?8:22+Math.random()*48);
+  }
+  await sleep(220);
+  if(gen!==D.gen){return false}
+  tTyped.textContent='';echoCmd(str);return true;
+}
+async function progress(label,ms,gen){
+  var d=termPrint('','dim'),t0=Date.now();
+  while(true){
+    if(gen!==D.gen){return}
+    var p=Math.min(1,(Date.now()-t0)/ms),n=Math.round(p*24);
+    d.textContent=label+' ['+Array(n+1).join('#')+Array(25-n).join('.')+'] '+Math.round(p*100)+'%';
+    if(p>=1){break}
+    await sleep(60);
+  }
+}
+var SCRIPT=[
+  {c:'whoami',o:['operator-sidik01  (uid=0 root)']},
+  {c:'sidik --verify',o:['[OK] sensor optik   : ONLINE','[OK] pola telapak    : COCOK','[OK] sesi            : AKTIF','[*]  enkripsi         : AES-256-GCM']},
+  {c:'nmap -sV 203.0.113.0/24',p:['memindai 254 host',2200],o:['203.0.113.12   22/ssh  443/https   TERBUKA','203.0.113.40   8080/http-alt        TERBUKA','203.0.113.77   3306/mysql          TERFILTER','[!] 3 host menolak koneksi']},
+  {c:'decrypt --key sidik.pem vault.enc',p:['dekripsi vault.enc',2600],o:['[OK] 4.812 blok terdekripsi','[OK] checksum cocok']},
+  {c:'ssh -i sidik.pem root@198.51.100.7',o:['menghubungkan ke 198.51.100.7 ...','[OK] handshake selesai','[OK] akses diberikan. selamat datang, operator.']},
+  {c:'tail -f /var/log/sidik.log',o:[]}
+];
+async function runTerm(gen){
+  D.busy=true;tIn.disabled=true;
+  for(var i=0;i<SCRIPT.length;i++){
+    if(gen!==D.gen){return}
+    var s=SCRIPT[i];
+    if(!(await typeCmd(s.c,gen))){return}
+    await sleep(250);
+    if(s.p){await progress(s.p[0],s.p[1],gen)}
+    for(var j=0;j<s.o.length;j++){
+      if(gen!==D.gen){return}
+      termPrint(s.o[j],clsOf(s.o[j]));
+      await sleep(reduce?40:120+Math.random()*180);
+    }
+    await sleep(reduce?60:400);
+  }
+  if(gen!==D.gen){return}
+  D.busy=false;tIn.disabled=false;
+  termPrint("[*] terminal siap. ketik 'help'.",'dim');
+  idleStream(gen);
+}
+async function idleStream(gen){
+  var L=[
+    function(){return '[*] paket dari '+ip()+' ('+ri(40,990)+' B)'},
+    function(){return '[OK] handshake dengan '+ip()},
+    function(){return '[OK] sinkron node '+ri(1,14)+' selesai'},
+    function(){return '[*] rotasi kunci sesi #'+hex(6)},
+    function(){return '[!] akses ditolak dari '+ip()},
+    function(){return '[*] heartbeat '+ri(8,42)+' ms'},
+    function(){return '[OK] backup blok 0x'+hex(4)+' tersimpan'}
+  ];
+  while(gen===D.gen){
+    if(Date.now()-D.lastUser>7000){var s=pick(L)();termPrint(s,clsOf(s))}
+    await sleep(reduce?900:300+Math.random()*800);
+  }
+}
+var CMDS={
+  help:function(){return ['perintah tersedia:','  help    daftar perintah','  whoami  identitas operator','  status  status sistem','  scan    pindai jaringan','  ls      daftar berkas','  date    waktu server','  clear   bersihkan layar','  exit    keluar dari sesi']},
+  whoami:function(){return ['operator-sidik01  (uid=0 root)']},
+  status:function(){return ['[OK] uplink       : STABIL','[OK] enkripsi     : AES-256-GCM','[OK] node aktif   : '+ri(9,17),'[*]  beban cpu     : '+ri(20,80)+'%']},
+  ls:function(){return ['vault.enc   sidik.pem   node.map   log/   payload.bin']},
+  date:function(){return [new Date().toLocaleString('id-ID',{timeZone:'Asia/Jakarta'})+' WIB']},
+  hack:function(){return ['[!] akses ditolak: kamu sudah ROOT, mau hack apa lagi?']},
+  sudo:function(){return ['[OK] sudah root. tidak perlu sudo.']}
+};
+async function userCmd(raw,gen){
+  var c=raw.trim();echoCmd(raw);D.lastUser=Date.now();
+  if(!c){return}
+  var k=c.split(/\s+/)[0].toLowerCase();
+  if(k==='clear'){tOut.innerHTML='';return}
+  if(k==='exit'||k==='logout'){logout();return}
+  if(k==='scan'){await progress('scan jaringan',1800,gen);if(gen===D.gen){termPrint('[OK] '+ri(6,14)+' node aktif','ok')}return}
+  var f=CMDS[k];
+  if(f){f().forEach(function(l){termPrint(l,clsOf(l))})}
+  else{termPrint('perintah tidak dikenal: '+k+"  (ketik 'help')",'warn')}
+}
+tIn.addEventListener('input',function(){tTyped.textContent=tIn.value});
+tIn.addEventListener('keydown',function(e){
+  if(e.key==='Enter'&&!D.busy){var v=tIn.value;tIn.value='';tTyped.textContent='';userCmd(v,D.gen)}
+});
+$('#p-term').addEventListener('click',function(){if(!tIn.disabled){tIn.focus()}});
+
+/* grafik lalu lintas */
+function startChart(){
+  var cv=$('#chart'),ctx=cv.getContext('2d'),W=1,H=1,N=72,rx=[],tx=[],i;
+  for(i=0;i<N;i++){rx.push(.45);tx.push(.25)}
+  function size(){
+    var r=cv.getBoundingClientRect(),dpr=Math.min(2,window.devicePixelRatio||1);
+    W=Math.max(1,r.width);H=Math.max(1,r.height);
+    cv.width=Math.round(W*dpr);cv.height=Math.round(H*dpr);ctx.setTransform(dpr,0,0,dpr,0,0);
+  }
+  function path(arr){
+    ctx.beginPath();
+    for(var k=0;k<N;k++){var x=k/(N-1)*W,y=H-4-arr[k]*(H-12);if(k){ctx.lineTo(x,y)}else{ctx.moveTo(x,y)}}
+  }
+  function draw(){
+    ctx.clearRect(0,0,W,H);
+    ctx.strokeStyle='rgba(47,123,255,.22)';ctx.lineWidth=1;
+    for(var g=1;g<5;g++){var y=Math.round(H*g/5)+.5;ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(W,y);ctx.stroke()}
+    for(var v=1;v<10;v++){var x=Math.round(W*v/10)+.5;ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,H);ctx.stroke()}
+    path(rx);ctx.lineTo(W,H);ctx.lineTo(0,H);ctx.closePath();
+    var gr=ctx.createLinearGradient(0,0,0,H);gr.addColorStop(0,'rgba(47,123,255,.45)');gr.addColorStop(1,'rgba(47,123,255,0)');
+    ctx.fillStyle=gr;ctx.fill();
+    path(rx);ctx.strokeStyle='#2f7bff';ctx.lineWidth=2;ctx.stroke();
+    path(tx);ctx.strokeStyle='#93c1ff';ctx.lineWidth=1.2;ctx.stroke();
+    var ey=H-4-rx[N-1]*(H-12);ctx.fillStyle='#93c1ff';ctx.fillRect(W-5,ey-3,6,6);
+  }
+  function step(){
+    var a=rx[N-1]+(Math.random()-.5)*.22;if(Math.random()<.04){a+=.3}
+    rx.push(Math.max(.08,Math.min(.97,a)));rx.shift();
+    var b=tx[N-1]+(Math.random()-.5)*.14;
+    tx.push(Math.max(.05,Math.min(.6,b)));tx.shift();
+    draw();
+  }
+  size();draw();
+  if(window.ResizeObserver){D.ro=new ResizeObserver(function(){size();draw()});D.ro.observe(cv)}
+  every(step,reduce?1000:250);
+  every(function(){$('#rxv').textContent=Math.round(rx[N-1]*900)+'M';$('#txv').textContent=Math.round(tx[N-1]*900)+'M'},500);
+}
+function startBars(){
+  var rows=$$('.bar-row'),val=[62,48,35,71];
+  function upd(){rows.forEach(function(r,i){
+    val[i]=Math.max(8,Math.min(98,val[i]+ri(-12,12)));
+    r.querySelector('i').style.width=val[i]+'%';r.querySelector('b').textContent=val[i]+'%';
+  })}
+  upd();every(upd,1100);
+}
+function startRadar(){
+  var bl=$$('.blip'),cnt=$('#nodeCount');
+  function move(el){
+    var a=Math.random()*6.283,r=14+Math.random()*76;
+    el.setAttribute('cx',(Math.cos(a)*r).toFixed(1));el.setAttribute('cy',(Math.sin(a)*r).toFixed(1));
+    if(el.animate&&!reduce){el.animate([{opacity:1,transform:'scale(1)'},{opacity:0,transform:'scale(3.2)'}],{duration:1800,easing:'ease-out'})}
+    else{el.style.opacity=1}
+  }
+  bl.forEach(move);
+  every(function(){move(pick(bl));cnt.textContent=ri(9,17)},700);
+}
+var NODE_ST=[['AKTIF','ok'],['ENKRIP','hot'],['SCAN','dim'],['DITOLAK','bad']];
+function startNodes(){
+  var body=$('#nodeBody'),rows=[];
+  body.innerHTML='';
+  function setRow(tr){
+    var s=pick(NODE_ST),c=tr.querySelector('.chip2');
+    c.textContent=s[0];c.className='chip2 st-'+s[1];
+    tr.lastChild.textContent=ri(8,240)+' ms';
+  }
+  for(var i=0;i<7;i++){
+    var tr=document.createElement('tr');
+    tr.innerHTML='<td>N-'+pad(i+1)+'</td><td>'+ip()+'</td><td><span class="chip2"></span></td><td></td>';
+    body.appendChild(tr);rows.push(tr);setRow(tr);
+  }
+  every(function(){var tr=pick(rows);setRow(tr);tr.classList.remove('flashrow');void tr.offsetWidth;tr.classList.add('flashrow')},700);
+}
+function startHex(){
+  var box=$('#hexView'),off=0xA000+ri(0,0xFFF)*16;
+  box.innerHTML='';
+  function line(){
+    var b=[],a='';
+    for(var i=0;i<8;i++){var v=ri(0,255);b.push((v<16?'0':'')+v.toString(16).toUpperCase());a+=(v>=32&&v<127)?String.fromCharCode(v):'.'}
+    var d=document.createElement('div');
+    d.textContent=('00000000'+off.toString(16).toUpperCase()).slice(-8)+'  '+b.join(' ')+'  |'+a+'|';
+    off+=8;box.appendChild(d);
+    while(box.children.length>40){box.removeChild(box.firstChild)}
+  }
+  for(var i=0;i<24;i++){line()}
+  every(line,reduce?600:130);
+  var bar=$('#decBar'),pct=$('#decPct'),lab=$('#decLab'),p=0,n=1;
+  bar.style.width='0%';pct.textContent='0%';lab.textContent='DEKRIPSI VAULT #1';
+  every(function(){
+    p+=ri(2,9);var q=Math.max(0,Math.min(100,p));
+    bar.style.width=q+'%';pct.textContent=q+'%';
+    if(p>=100){p=-12;n++;lab.textContent='DEKRIPSI VAULT #'+n}
+  },380);
+}
+function startRain(){
+  if(reduce){return}
+  var cv=$('#rain'),ctx=cv.getContext('2d'),fs=16,w=0,h=0,cols=0,drops=[],CH='01ABCDEF<>/\\|#$%&=+*'.split(''),last=0;
+  function size(){
+    w=dash.clientWidth;h=dash.clientHeight;cv.width=w;cv.height=h;cols=Math.ceil(w/fs);drops=[];
+    for(var i=0;i<cols;i++){drops.push(Math.random()*-40)}
+    ctx.fillStyle='#000';ctx.fillRect(0,0,w,h);
+  }
+  size();
+  function frame(t){
+    D.raf=requestAnimationFrame(frame);
+    if(t-last<50){return}
+    last=t;
+    ctx.fillStyle='rgba(0,0,0,.13)';ctx.fillRect(0,0,w,h);
+    ctx.font=fs+'px "JetBrains Mono",monospace';
+    for(var i=0;i<cols;i++){
+      var y=drops[i]*fs;
+      ctx.fillStyle=Math.random()<.05?'#93c1ff':'#2f7bff';
+      ctx.fillText(CH[Math.floor(Math.random()*CH.length)],i*fs,y);
+      if(y>h&&Math.random()>.975){drops[i]=0}
+      drops[i]++;
+    }
+  }
+  D.raf=requestAnimationFrame(frame);
+  D.onResize=size;window.addEventListener('resize',size);
+}
+function glitchOnce(){
+  if(!hasG||reduce){return}
+  gsap.fromTo('.dash-wrap',{x:-5,skewX:3,opacity:.85},{x:0,skewX:0,opacity:1,duration:.3,ease:'steps(5)',clearProps:'transform'});
+}
+function tickDash(){
+  var s=Math.floor((Date.now()-D.t0)/1000);
+  $('#dUp').textContent=pad(Math.floor(s/3600))+':'+pad(Math.floor(s/60)%60)+':'+pad(s%60);
+  $('#dClock').textContent=new Date().toLocaleTimeString('en-GB',{timeZone:'Asia/Jakarta',hour12:false})+' WIB';
+}
+function startDash(gen){
+  tOut.innerHTML='';tTyped.textContent='';
+  var T='UPLINK STABIL +++ ENKRIPSI AES-256 AKTIF +++ 14 NODE TERHUBUNG +++ SESI OPERATOR TERVERIFIKASI +++ LATENSI 12 MS +++ FIREWALL DILEWATI +++ ';
+  var half=T+T+T+T;$('#tickIn').textContent=half+half;
+  startRain();startChart();startBars();startRadar();startNodes();startHex();
+  every(tickDash,1000);tickDash();
+  every(function(){if(Math.random()<.7){glitchOnce()}},6500);
+  runTerm(gen);
+}
+function enterDash(){
+  if(!dash.hidden){return}
+  dash.hidden=false;
+  spins.forEach(function(s){s.pause()});
+  $('#dSess').textContent=$('#rId').textContent;
+  if(hasG&&!reduce){
+    flash();
+    gsap.fromTo(dash,{opacity:0},{opacity:1,duration:.2});
+    gsap.fromTo('.dash-top,.ticker',{opacity:0,y:-24},{opacity:1,y:0,duration:.45,stagger:.1,ease:'power3.out',delay:.15,clearProps:'transform,opacity'});
+    gsap.fromTo('.panel',{opacity:0,clipPath:'inset(0% 0% 100% 0%)'},{opacity:1,clipPath:'inset(0% 0% 0% 0%)',duration:.6,stagger:.12,ease:'power3.out',delay:.35,clearProps:'clipPath,opacity'});
+    $$('.panel-h .pt').forEach(function(el,i){
+      var t=el.getAttribute('data-t');el.textContent='';
+      gsap.delayedCall(.4+i*.12,function(){scramble(el,t,.6)});
+    });
+  }else if(hasG){gsap.set(dash,{opacity:1})}
+  D.t0=Date.now();D.gen++;D.lastUser=0;
+  startDash(D.gen);
+}
+function stopDash(){
+  D.gen++;
+  D.timers.forEach(function(t){clearInterval(t)});D.timers=[];
+  if(D.raf){cancelAnimationFrame(D.raf);D.raf=0}
+  if(D.ro){D.ro.disconnect();D.ro=null}
+  if(D.onResize){window.removeEventListener('resize',D.onResize);D.onResize=null}
+  tIn.disabled=true;tIn.value='';
+}
+function logout(){
+  if(dash.hidden){return}
+  stopDash();
+  function done(){dash.hidden=true;spins.forEach(function(s){s.play()});reset()}
+  if(hasG&&!reduce){flash();gsap.to(dash,{opacity:0,duration:.35,ease:'power2.in',onComplete:done})}
+  else{done()}
+}
+$('#logout').addEventListener('click',logout);
+
+/* tanpa GSAP: tampilkan semuanya apa adanya */
+if(!hasG){
+  document.documentElement.classList.remove('js');
+  pushLog('MENUNGGU TELAPAK TANGAN');arm();
+  return;
+}
+
+/* keadaan awal: layar hitam */
+$$('.arc').forEach(function(a){a.setAttribute('stroke-dasharray','0 360')});
+gsap.set('.grid-bg,.glow',{opacity:0});
+gsap.set('#crossH',{scaleX:0,svgOrigin:'0 0'});
+gsap.set('#crossV',{scaleY:0,svgOrigin:'0 0'});
+gsap.set('.ring',{opacity:0});
+gsap.set('#handOutline',{strokeDasharray:1000,strokeDashoffset:1000});
+gsap.set('#handBase,#creases,#joints,#ridges,#ruler,#dims,#minutiae',{opacity:0});
+gsap.set('#scanBar',{y:232});
+gsap.set('.hud',{opacity:0});
+gsap.set('.corner',{scale:0});
+gsap.set('.ready',{opacity:0,scaleX:0,transformOrigin:'0% 50%'});
+gsap.set('.hint',{opacity:0});
+gsap.set('.bars i',{transformOrigin:'50% 100%'});
+setStatus('BOOT');
+gsap.set('.stage',{visibility:'visible'});
+
+/* putaran tanpa henti */
+if(!reduce){
+  $$('.spin').forEach(function(el){
+    spins.push(gsap.to(el,{rotation:360*(+el.getAttribute('data-dir')),svgOrigin:'0 0',duration:+el.getAttribute('data-dur'),ease:'none',repeat:-1}));
+  });
+  gsap.to('.bars i',{scaleY:'random(.25,1)',duration:.35,repeat:-1,yoyo:true,repeatRefresh:true,stagger:.07,ease:'steps(3)'});
+  gsap.to('.minutiae rect',{opacity:.12,duration:.35,repeat:-1,yoyo:true,stagger:{each:.06,from:'random'}});
+}
+
+/* urutan boot */
+var tl=gsap.timeline({defaults:{ease:'power3.out'}});
+tl.to('#crossH',{scaleX:1,duration:.9,ease:'power4.inOut'},.5)
+  .to('#crossV',{scaleY:1,duration:.9,ease:'power4.inOut'},.6)
+  .to('.corner',{scale:1,duration:.4,stagger:.08,ease:'back.out(3)'},.7)
+  .to('.grid-bg',{opacity:1,duration:1.4},.8)
+  .to('.glow',{opacity:1,duration:2},.8)
+  .to('.hud',{opacity:1,duration:.6},.9)
+  .call(function(){pushLog('INISIALISASI SENSOR OPTIK ... OK')},null,1.0)
+  .fromTo('.ring',{opacity:0,scale:1.12,svgOrigin:'0 0'},{opacity:1,scale:1,svgOrigin:'0 0',duration:.9,stagger:.12},1.0);
+$$('.arc').forEach(function(a,idx){
+  var L=+a.getAttribute('data-len');
+  tl.to(a,{attr:{'stroke-dasharray':L+' '+(360-L)},duration:1.3,ease:'power2.out'},1.1+idx*.1);
+});
+tl.fromTo('#ticks line',{opacity:0},{opacity:1,duration:.01,stagger:{each:.008,from:'random'}},1.3)
+  .call(function(){pushLog('KALIBRASI SKALA: TANGAN DEWASA ID 18,0x8,5 CM')},null,2.0)
+  .to('#handOutline',{strokeDashoffset:0,duration:1.9,ease:'power2.inOut'},2.2)
+  .to('#handBase',{opacity:1,duration:.8},3.4)
+  .to('#ruler,#dims',{opacity:1,duration:.5},3.5)
+  .fromTo('#ruler .rt',{opacity:0},{opacity:1,duration:.01,stagger:.03},3.5)
+  .to('#creases,#joints',{opacity:1,duration:.5,stagger:.2},3.6)
+  .call(function(){pushLog('MEMETAKAN GARIS TELAPAK ... OK')},null,3.7)
+  .fromTo('#ridges',{opacity:0},{opacity:1,duration:.4},3.9)
+  .fromTo('#ridges ellipse',{opacity:0},{opacity:.55,duration:.3,stagger:.025},3.9)
+  .to('#minutiae',{opacity:1,duration:.3},4.4)
+  .to('.ready',{opacity:1,scaleX:1,duration:.35,ease:'power4.out'},4.6)
+  .fromTo('.ready',{x:-10},{x:0,duration:.5,ease:'elastic.out(1,.4)'},4.6)
+  .call(function(){
+    readyText.textContent='';scramble(readyText,'READY',.8);flash();
+    pushLog('MENUNGGU TELAPAK TANGAN');arm();
+  },null,4.7);
+if(reduce){tl.timeScale(60)}
+})();
+</script>
+
+</body></html>
